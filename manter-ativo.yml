@@ -1,5 +1,5 @@
 # Mantém o Supabase gratuito acordado (ele pausa depois de 7 dias sem uso).
-# Precisa de dois "secrets" no repositório: SUPABASE_URL e SUPABASE_ANON_KEY.
+# Lê o endereço e a chave pública do próprio config.js, então não precisa de secrets.
 name: Manter Supabase ativo
 on:
   schedule:
@@ -9,12 +9,10 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Chamar o Supabase
-        env:
-          URL: ${{ secrets.SUPABASE_URL }}
         run: |
-          if [ -z "$URL" ]; then echo "Secrets ainda não configurados, nada a fazer."; exit 0; fi
-          curl -sS -o /dev/null -w "%{http_code}\n" \
-            "${{ secrets.SUPABASE_URL }}/rest/v1/projects?select=id&limit=1" \
-            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
-            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}"
+          URL=$(sed -n 's/.*SUPABASE_URL: *"\([^"]*\)".*/\1/p' config.js)
+          KEY=$(sed -n 's/.*SUPABASE_ANON_KEY: *"\([^"]*\)".*/\1/p' config.js)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "config.js ainda sem Supabase, nada a fazer."; exit 0; fi
+          curl -sS -o /dev/null -w "%{http_code}\n" "$URL/rest/v1/projects?select=id&limit=1" -H "apikey: $KEY" -H "Authorization: Bearer $KEY"
