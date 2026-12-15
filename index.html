@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Portal do Projeto | Ian Henrique</title>
+  <meta name="theme-color" content="#FFFFFF">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Projeto">
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("portal-theme"); } catch (e) {}
+      if (!t) t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=11">
+</head>
+<body>
+  <div id="root"><div class="center-screen"><span class="spinner"></span></div></div>
+
+  <script src="config.js?v=11"></script>
+  <script src="js/util.js?v=11"></script>
+  <script src="js/model.js?v=11"></script>
+  <script src="js/backend-supabase.js?v=11"></script>
+  <script src="js/backend-demo.js?v=11"></script>
+  <script src="js/app.js?v=11"></script>
+  <script src="js/views-briefing.js?v=11"></script>
+  <script src="js/views-strategy.js?v=11"></script>
+  <script src="js/views-calendar.js?v=11"></script>
+  <script src="js/views-scripts.js?v=11"></script>
+  <script src="js/views-approval.js?v=11"></script>
+  <script src="js/views-results.js?v=11"></script>
+  <script src="js/views-wins.js?v=11"></script>
+  <script src="js/views-week.js?v=11"></script>
+  <script src="js/views-today.js?v=11"></script>
+  <script src="js/views-refs.js?v=11"></script>
+  <script src="js/views-ai.js?v=11"></script>
+  <script>
+    if ("serviceWorker" in navigator && location.protocol === "https:") {
+      window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+    }
+  </script>
+</body>
+</html>
