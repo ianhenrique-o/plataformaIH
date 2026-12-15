@@ -10,7 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Chamar o Supabase
+        env:
+          URL: ${{ secrets.SUPABASE_URL }}
         run: |
+          if [ -z "$URL" ]; then echo "Secrets ainda não configurados, nada a fazer."; exit 0; fi
           curl -sS -o /dev/null -w "%{http_code}\n" \
             "${{ secrets.SUPABASE_URL }}/rest/v1/projects?select=id&limit=1" \
             -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
