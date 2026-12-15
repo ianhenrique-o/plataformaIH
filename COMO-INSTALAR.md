@@ -56,14 +56,7 @@ A chave *anon* pode ficar pública. Quem protege os dados são as regras de segu
 
 ## 7. Manter o Supabase acordado
 
-O plano grátis pausa o projeto depois de 7 dias sem uso. Para evitar:
-
-1. No repositório, clique em **Add file > Create new file**.
-2. No nome, digite exatamente `.github/workflows/manter-ativo.yml`.
-3. Cole o conteúdo do arquivo `manter-ativo.yml` que veio no pacote e clique em **Commit**.
-4. Vá em **Settings > Secrets and variables > Actions > New repository secret** e crie dois:
-   - `SUPABASE_URL` com a Project URL
-   - `SUPABASE_ANON_KEY` com a chave anon
+O plano grátis pausa o projeto depois de 7 dias sem uso. O arquivo `.github/workflows/manter-ativo.yml` chama o Supabase todo dia. Ele lê o endereço e a chave pública do `config.js`, então não precisa configurar mais nada.
 
 ## 8. Cadastrar um cliente
 
