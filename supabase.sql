@@ -235,7 +235,14 @@ begin
   elsif p_action = 'ajuste' then
     update public.posts set status = 'ajuste', updated_at = now() where id = p_post returning * into v;
   elsif p_action = 'concluir' and v.kind = 'tarefa' and v.owner = 'client' then
-    update public.posts set status = 'aprovado', updated_at = now() where id = p_post returning * into v;
+    update public.posts set status = 'aprovado',
+           parts = case when coalesce(p_link, '') = '' then parts else coalesce(parts, '{}'::jsonb) || jsonb_build_object('resposta', left(p_link, 4000)) end,
+           updated_at = now() where id = p_post returning * into v;
+  elsif p_action = 'check' and v.kind = 'tarefa' and v.owner = 'client' and p_link ~ '^[0-9]{1,3}$'
+        and jsonb_typeof(v.parts -> 'checklist' -> p_link::int) = 'object' then
+    update public.posts set parts = jsonb_set(parts, array['checklist', p_link, 'ok'],
+           to_jsonb(not coalesce((parts -> 'checklist' -> p_link::int ->> 'ok')::boolean, false))),
+           updated_at = now() where id = p_post returning * into v;
   else
     raise exception 'ACAO_INVALIDA';
   end if;

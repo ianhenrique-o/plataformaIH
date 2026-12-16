@@ -109,6 +109,14 @@ Ele abre em tela cheia, com ícone próprio, e o botão "Instalar no celular" no
 - **Resultados:** no fim do mês, clique em *Lançar mês*. Os gráficos e o crescimento desde o início são calculados sozinhos.
 - **PDF:** briefing, estratégia e resultados têm botão de PDF (use "Salvar como PDF" na janela de impressão).
 
+### Demandas além do conteúdo
+
+Briefing, referências, estratégia, design, perfil, anúncios, páginas, gravações, relatórios e pedidos ao cliente ficam em **Demandas**, no menu de cada cliente. Para criar, use "Nova demanda" (no Hoje, em Demandas ou no "Adicionar" do quadro da semana) e escolha o tipo.
+
+Cada demanda tem tipo, quem faz, prazo, prioridade, descrição, checklist, links (Drive, Canva, Figma) e a entrega. Se marcar "Precisa da aprovação do cliente", ela vai para a aprovação dele. Nos pedidos ao cliente, ele responde com um texto ou um link e marca como feito.
+
+Os tipos são seus: em Configurações, em "Tipos de demanda", você cria, renomeia, troca ícone e cor, define quem faz, se o cliente aprova e o checklist que já vem pronto.
+
 ### Cada formato tem o seu espaço
 
 Ao escolher o formato de um conteúdo, os campos mudam na hora:

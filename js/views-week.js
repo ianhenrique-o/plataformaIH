@@ -33,7 +33,7 @@
       if (x.status === "roteiro") return `#/p/${pid}/roteiros/${x.id}`;
       if (x.status === "aprovacao" && !M.isTask(x)) return `#/p/${pid}/aprovacao/${x.id}`;
     }
-    return `#/p/${pid}/calendario/${x.id}`;
+    return `#/p/${pid}/${M.isTask(x) ? "demandas" : "calendario"}/${x.id}`;
   };
 
   const fmtMin = (m) => { m = Math.round(m || 0); if (m < 60) return `${m} min`; const h = Math.floor(m / 60), r = m % 60; return r ? `${h}h${String(r).padStart(2, "0")}` : `${h}h`; };
@@ -46,13 +46,15 @@
     const late = !M.isDone(x) && M.isLate(x);
     const turn = M.turn(x);
     const mine = turn && (turn === "admin") === App.isAdmin();
-    let kind = M.isTask(x) ? "Tarefa" : M.fmtLabel(x.format);
-    if (!M.isTask(x) && x.title.trim().toLowerCase() === kind.toLowerCase()) kind = "";
+    let kind = M.isTask(x) ? "" : U.esc(M.fmtLabel(x.format));
+    if (!M.isTask(x) && x.title.trim().toLowerCase() === M.fmtLabel(x.format).toLowerCase()) kind = "";
+    const pr = M.isTask(x) ? M.checkProgress(x) : { total: 0 };
     return `
       <a class="wcard ${M.isDone(x) ? "done" : ""} ${mine ? "mine" : ""}" href="${App.itemHref(x)}" data-id="${x.id}" ${App.isAdmin() ? `draggable="true"` : `draggable="false"`}>
         <b class="wtitle">${U.esc(x.title)}</b>
         ${App.isAdmin() ? `<button class="wedit" data-action="card-rename" data-id="${x.id}" title="Renomear" aria-label="Renomear">${U.icon("edit", 13)}</button>` : ""}
-        <span class="wmeta">${kind ? `${kind}<span class="sep">·</span>` : ""}<span class="${late ? "late" : ""}">${App.shortDate(x.date)}</span>${App.isAdmin() && !M.isDone(x) && M.turn(x) === "admin" ? `<span class="sep">·</span>${fmtMin(M.estOf(x, App.ws))}` : ""}</span>
+        ${M.isTask(x) ? `<span class="wtype">${App.dtypeChip(x, true)}</span>` : ""}
+        <span class="wmeta">${kind ? `${kind}<span class="sep">·</span>` : ""}${pr.total ? `${pr.done}/${pr.total}<span class="sep">·</span>` : ""}<span class="${late ? "late" : ""}">${App.shortDate(x.date)}</span>${App.isAdmin() && !M.isDone(x) && M.turn(x) === "admin" ? `<span class="sep">·</span>${fmtMin(M.estOf(x, App.ws))}` : ""}</span>
         ${M.tags(x).length || carried ? `<span class="wtags">${App.tagHtml(x)}${carried ? `<span class="st tone-red"><i></i>Veio da S${wk}</span>` : ""}</span>` : ""}
       </a>`;
   }
@@ -62,7 +64,10 @@
       const p = App.p, admin = App.isAdmin();
       const cur = App.currentWeek(p);
       const w = Math.max(1, selWeek[p.id] || cur);
-      const items = App.weekItems(p, w);
+      const allItems = App.weekItems(p, w);
+      const hasTasks = allItems.some(M.isTask);
+      const bf = hasTasks ? boardFilt : "tudo";
+      const items = bf === "conteudo" ? allItems.filter((x) => !M.isTask(x)) : bf === "demandas" ? allItems.filter(M.isTask) : allItems;
       const done = items.filter(M.isDone).length;
       const wStart = App.weekStart(p, w), wEnd = App.weekEnd(p, w);
       const report = ((p.settings.reports || {})[w]);
@@ -98,6 +103,7 @@
             <div class="wnav-t"><b>Semana ${w}</b><span>${range}</span></div>
             <button class="icon-btn" data-action="week-sel" data-w="${w + 1}" aria-label="Próxima semana">${U.icon("next", 16)}</button>
             ${w !== cur ? `<button class="link-btn small" data-action="week-sel" data-w="${cur}">${w < cur ? "Ir para esta semana" : "Voltar para esta semana"}</button>` : `<span class="wnav-now">Esta semana</span>`}
+            ${hasTasks ? `<div class="seg wfilt">${[["tudo", "Tudo"], ["conteudo", "Conteúdos"], ["demandas", "Demandas"]].map(([k, l]) => `<button class="${bf === k ? "on" : ""}" data-action="board-filt" data-f="${k}">${l}</button>`).join("")}</div>` : ""}
             <span class="wnav-count">${items.length ? `${done} de ${items.length} prontos` : ""}</span>
           </div>
           <div class="wboard">${M.STAGES.map(col).join("")}</div>
@@ -145,7 +151,9 @@
   };
 
   // ---------- ações ----------
+  let boardFilt = "tudo";
   Object.assign(App.actions, {
+    "board-filt": (el) => { boardFilt = el.dataset.f; App.render(); },
     "week-sel": (el) => { const w = +el.dataset.w; if (w < 1) return; selWeek[App.p.id] = w; App.render(); },
     "week-fill": async (el) => {
       const p = App.p, w = +el.dataset.w;

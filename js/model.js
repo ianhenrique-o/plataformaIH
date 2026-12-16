@@ -151,6 +151,46 @@
   M.LINE_COLORS = ["#46543D", "#1F2C46", "#C46A2B", "#A8864E", "#7A4E6B", "#3E6E73"];
 
   M.isTask = (x) => x && x.kind === "tarefa";
+
+  // Demandas que não são conteúdo (briefing, referências, design, tráfego...). Ian edita a lista em Configurações.
+  M.DEMAND_TYPES = [
+    { k: "briefing", label: "Briefing e reunião", icon: "message", tone: "blue", owner: "admin", approve: false, ph: "Ex.: Reunião de alinhamento do mês", check: ["Combinar data e horário", "Preparar a pauta", "Fazer a reunião", "Registrar as decisões no portal"] },
+    { k: "referencias", label: "Referências", icon: "bookmark", tone: "violet", owner: "admin", approve: true, ph: "Ex.: Referências de perfis para o novo feed", check: ["Separar perfis e posts de referência", "Anotar o que aproveitar de cada um", "Mostrar ao cliente"] },
+    { k: "estrategia", label: "Estratégia", icon: "compass", tone: "green", owner: "admin", approve: true, ph: "Ex.: Revisão do posicionamento", check: ["Analisar o perfil e os concorrentes", "Definir o caminho", "Atualizar a estratégia da marca no portal"] },
+    { k: "design", label: "Design e identidade", icon: "image", tone: "violet", owner: "admin", approve: true, ph: "Ex.: Novo modelo de capa do carrossel", check: ["Moodboard", "Primeira versão", "Ajustes", "Arquivos finais entregues"] },
+    { k: "perfil", label: "Perfil do Instagram", icon: "user", tone: "amber", owner: "admin", approve: true, ph: "Ex.: Bio e destaques novos", check: ["Bio", "Capas dos destaques", "Foto de perfil", "Link da bio"] },
+    { k: "anuncio", label: "Anúncios e tráfego", icon: "target", tone: "red", owner: "admin", approve: true, ph: "Ex.: Campanha de consultas de janeiro", check: ["Briefing da campanha", "Criativos", "Textos dos anúncios", "Configurar a campanha", "Acompanhar os primeiros dias"] },
+    { k: "pagina", label: "Página e site", icon: "link", tone: "blue", owner: "admin", approve: true, ph: "Ex.: Página de vendas do workshop", check: ["Estrutura das seções", "Texto", "Montagem", "Teste no celular", "Publicar"] },
+    { k: "captacao", label: "Gravação e fotos", icon: "camera", tone: "amber", owner: "admin", approve: false, ph: "Ex.: Sessão de gravação do mês", check: ["Roteiros da sessão", "Local e horário", "Lista de cenas", "Sessão feita", "Material salvo"] },
+    { k: "relatorio", label: "Relatório e análise", icon: "chart", tone: "green", owner: "admin", approve: false, ph: "Ex.: Análise do mês", check: ["Coletar os números", "Analisar", "Escrever os próximos passos", "Enviar ao cliente"] },
+    { k: "pedido", label: "Pedido ao cliente", icon: "inbox", tone: "amber", owner: "client", approve: false, ph: "Ex.: Enviar fotos do consultório", check: [] },
+    { k: "outro", label: "Outra demanda", icon: "list", tone: "slate", owner: "admin", approve: false, ph: "O que precisa ser feito", check: [] }
+  ];
+  M.DTYPE_ICONS = ["message", "bookmark", "compass", "image", "user", "target", "link", "camera", "chart", "inbox", "list", "briefing", "calendar", "file", "flag", "heart", "send", "sparkle", "trophy", "phone", "bolt", "layers", "users", "clock"];
+  M.DTYPE_TONES = ["slate", "blue", "violet", "green", "amber", "red"];
+  M.demandTypes = (ws) => (ws && Array.isArray(ws.demand_types) && ws.demand_types.length ? ws.demand_types : M.DEMAND_TYPES);
+  // o tipo fica copiado no item, para o cliente (que não lê as configurações) ver o nome certo
+  M.dtypeOf = (x, ws) => {
+    const P = (x && x.parts) || {};
+    const t = M.demandTypes(ws).find((d) => d.k === P.dtype);
+    if (t) return t;
+    if (P.dtype_label) return { k: P.dtype || "outro", label: P.dtype_label, icon: P.dtype_icon || "list", tone: P.dtype_tone || "slate" };
+    return { k: "outro", label: "Demanda", icon: "list", tone: "slate" };
+  };
+  M.dtypeSnap = (t) => ({ dtype: t.k, dtype_label: t.label, dtype_icon: t.icon, dtype_tone: t.tone });
+  // tipo de demanda pelo nome da tarefa (modelo de início de projeto)
+  M.guessType = (t, ws) => {
+    const list = M.demandTypes(ws), by = (k) => list.find((d) => d.k === k);
+    if (t.type && list.find((d) => d.k === t.type)) return list.find((d) => d.k === t.type);
+    const s = (t.title || "").toLowerCase();
+    const rules = [[/call|reuni|imers|briefing|alinhament/, "briefing"], [/relat|anális|analis|resultado/, "relatorio"], [/bio|destaque|foto de perfil/, "perfil"], [/manual|estrat|posicion|plano|pauta/, "estrategia"], [/refer/, "referencias"], [/an[uú]ncio|tr[aá]fego|campanha/, "anuncio"], [/p[aá]gina|site|link/, "pagina"], [/logo|identidade|design|arte/, "design"], [/grava|sess|foto/, "captacao"]];
+    if (t.owner === "client" && by("pedido")) return by("pedido");
+    for (const [re, k] of rules) if (re.test(s) && by(k)) return by(k);
+    return by("outro") || list[list.length - 1];
+  };
+  M.PRIOS = { baixa: "Baixa", normal: "Normal", alta: "Alta", urgente: "Urgente" };
+  M.checkOf = (x) => ((x && x.parts && x.parts.checklist) || []).filter((c) => (c.t || "").trim());
+  M.checkProgress = (x) => { const c = M.checkOf(x); return { done: c.filter((i) => i.ok).length, total: c.length }; };
   M.turn = (post) => {
     if (M.isTask(post)) {
       if (["aprovado", "agendado", "publicado"].includes(post.status)) return null;
@@ -172,7 +212,7 @@
   M.isDone = (x) => M.stageOf(x).key === "pronto";
 
   // Rótulo e etiqueta de cada item
-  M.TASK_STATUS = { ideia: "A fazer", edicao: "Fazendo", aprovacao: "Para aprovar", aprovado: "Concluído", agendado: "Concluído", publicado: "Concluído" };
+  M.TASK_STATUS = { ideia: "A fazer", edicao: "Fazendo", ajuste: "Ajuste pedido", aprovacao: "Para aprovar", aprovado: "Concluído", agendado: "Concluído", publicado: "Concluído" };
   M.statusLabel = (x) => (M.isTask(x) ? M.TASK_STATUS[x.status] || "A fazer" : (M.STATUS[x.status] || {}).label || x.status);
   M.tags = (x) => {
     const t = [];
@@ -181,13 +221,19 @@
       if (x.status === "ajuste") t.push({ tone: "red", label: "Ajuste" });
       if (x.status === "agendado") t.push({ tone: "green", label: "Agendado" });
       if (x.status === "publicado") t.push({ tone: "gray", label: "Publicado" });
-    } else if (x.owner === "client" && !M.isDone(x)) t.push({ tone: "amber", label: "Cliente faz" });
+    } else if (!M.isDone(x)) {
+      const pr = (x.parts || {}).prio;
+      if (pr === "urgente") t.push({ tone: "red", label: "Urgente" });
+      else if (pr === "alta") t.push({ tone: "amber", label: "Prioridade alta" });
+      if (x.owner === "client") t.push({ tone: "amber", label: "Cliente faz" });
+      if (x.status === "ajuste") t.push({ tone: "red", label: "Ajuste" });
+    }
     return t;
   };
 
   // O que o Ian faz agora em cada item (usado na tela Hoje e no trabalho em lote)
   M.ACTIONS = {
-    roteiro: "Escrever roteiro", arte: "Criar arte", edicao: "Editar vídeo", ajuste: "Fazer ajuste", agendar: "Agendar", tarefa: "Tarefas"
+    roteiro: "Escrever roteiro", arte: "Criar arte", edicao: "Editar vídeo", ajuste: "Fazer ajuste", agendar: "Agendar", tarefa: "Demandas"
   };
   M.actionOf = (x) => {
     if (M.isTask(x)) return "tarefa";
@@ -240,7 +286,8 @@
     const weeks = project.weeks || 12;
     (ws.tasks || []).forEach((t) => {
       if (t.week > weeks) return;
-      items.push({ project_id: project.id, kind: "tarefa", owner: t.owner || "admin", title: t.title, date: deadline(t.week), status: "ideia", est_min: t.owner === "client" ? 0 : +t.est || null, format: "post" });
+      const dt = M.guessType(t, ws);
+      items.push({ project_id: project.id, kind: "tarefa", owner: t.owner || "admin", title: t.title, date: deadline(t.week), status: "ideia", est_min: t.owner === "client" ? 0 : +t.est || null, format: "post", parts: { ...M.dtypeSnap(dt), prio: "normal", approve: !!dt.approve && t.owner !== "client", checklist: [], links: [] } });
     });
     return items;
   };

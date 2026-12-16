@@ -262,7 +262,7 @@
   };
 
   function adminForm(x) {
-    if (M.isTask(x)) return taskForm(x);
+    if (M.isTask(x)) return App.demandForm(x);
     const ls = App.p.strategy.lines || [];
     const opt = (v, l, cur) => `<option value="${U.esc(v)}" ${v === cur ? "selected" : ""}>${U.esc(l)}</option>`;
     const cmts = App.comments.filter((c) => c.post_id === x.id && !c.resolved);
@@ -304,7 +304,7 @@
   }
 
   function clientView(x) {
-    if (M.isTask(x)) return clientTaskView(x);
+    if (M.isTask(x)) return App.demandClientView(x);
     const links = [["Vídeo bruto enviado", x.raw_link], ["Vídeo editado", x.video_link], ["Publicação", x.published_link]].filter((l) => l[1]);
     let cta = "";
     if (x.status === "roteiro") cta = `<a class="btn btn-primary btn-block btn-lg" href="#/p/${App.p.id}/roteiros/${x.id}">Abrir para gravar</a>`;
@@ -331,7 +331,7 @@
     d.innerHTML = `
       <div class="drawer" role="dialog" aria-modal="true">
         <div class="drawer-head">
-          <div class="dh-left">${App.statusBadge(x.status, x)} <span class="faint">·</span> ${App.turnTag(x) || `<span class="turn">Concluído</span>`} ${M.isLate(x) ? `<span class="late-tag">· atrasado</span>` : ""}</div>
+          <div class="dh-left">${M.isTask(x) ? `<span class="dh-type">${App.dtypeChip(x, true)}</span>` : ""}${App.statusBadge(x.status, x)} <span class="faint">·</span> ${App.turnTag(x) || `<span class="turn">Concluído</span>`} ${M.isLate(x) ? `<span class="late-tag">· atrasado</span>` : ""}</div>
           <div class="dh-right">
             ${admin ? `<button class="icon-btn" data-dr="dup" title="Duplicar" aria-label="Duplicar">${U.icon("copy", 16)}</button><button class="icon-btn" data-dr="del" title="Excluir" aria-label="Excluir">${U.icon("trash", 16)}</button>` : ""}
             <button class="icon-btn" data-dr="close" aria-label="Fechar">${U.icon("x", 16)}</button>
@@ -343,6 +343,7 @@
           <div class="df-right">
             ${M.isTask(x) || !["ideia", "edicao"].includes(x.status) ? "" : `<button class="btn ${(M.FORMATS[x.format] || {}).record ? "" : "is-hidden"}" data-dr="to-record">Mandar para gravar</button>`}
             ${M.isTask(x) || ["aprovacao", "aprovado", "agendado", "publicado"].includes(x.status) ? "" : `<button class="btn" data-dr="to-approve">Enviar para aprovação</button>`}
+            ${M.isTask(x) && !M.isDone(x) && x.status !== "aprovacao" ? `<button class="btn" data-dr="to-approve">Enviar para o cliente aprovar</button><button class="btn" data-dr="task-finish">${U.icon("check", 13)} Concluir</button>` : ""}
             ${App.resumeFocus && !M.isDone(x) && M.turn(x) === "admin" ? `<button class="btn" data-action="focus-start" data-id="${x.id}">${U.icon("play", 12)} Focar</button>` : ""}
             <button class="btn btn-primary" data-dr="close">Fechar</button>
           </div>
@@ -357,7 +358,7 @@
     let timer = null;
     const collect = () => {
       const f = d.querySelector("#f-post"); if (!f) return null;
-      if (M.isTask(x)) return { title: f.title.value.trim() || "Tarefa", owner: f.owner.value, date: f.date.value || null, status: f.status.value, notes: f.notes.value, est_min: f.est_min.value === "" ? null : +f.est_min.value };
+      if (M.isTask(x)) return App.demandCollect(d, drawerPost);
       const parts = readStruct(d, drawerPost); drawerPost.parts = parts;
       if (f.script) drawerPost.script = f.script.value;
       if (f.caption) drawerPost.caption = f.caption.value;
@@ -388,12 +389,23 @@
       d._flush = () => (timer ? silentSave() : Promise.resolve());
       const f = d.querySelector("#f-post");
       if (f) { f.addEventListener("input", schedule); f.addEventListener("change", schedule); }
+      if (f && M.isTask(x)) App.bindDemand(d, drawerPost, schedule);
       if (f && !M.isTask(x)) f.addEventListener("change", (e) => {
         if (e.target.name !== "format") return;
         syncDraft(); drawerPost.format = e.target.value; redrawStruct();
         const dr = d.querySelector(".df-right [data-dr=to-record]"); if (dr) dr.classList.toggle("is-hidden", !(M.FORMATS[drawerPost.format] || {}).record);
       });
     }
+    if (!admin && M.isTask(x)) d.addEventListener("click", async (e) => {
+      const cb = e.target.closest("[data-cl-check]"); if (!cb) return;
+      cb.disabled = true;
+      const saved = await App.run(() => App.B.postAction(x.id, "check", String(cb.dataset.clCheck)));
+      const i = App.posts.findIndex((p) => p.id === x.id); if (i >= 0) App.posts[i] = saved;
+      Object.assign(drawerPost, saved); d._changed = true;
+      const ans = d.querySelector("#task-answer"); const keep = ans ? ans.value : null;
+      d.querySelector(".drawer-body").innerHTML = App.demandClientView(saved);
+      if (keep != null && d.querySelector("#task-answer")) d.querySelector("#task-answer").value = keep;
+    });
     d.addEventListener("click", (e) => {
       const add = e.target.closest("[data-ls-add]"), mvb = e.target.closest("[data-ls-mv]"), rmb = e.target.closest("[data-ls-rm]");
       if (!add && !mvb && !rmb) return;
@@ -415,8 +427,24 @@
         const a = b.dataset.dr;
         if (a === "close") return App.closeDrawer();
         if (a === "save") return save();
+        if (a === "task-finish") return save("aprovado");
+        if (a === "task-adjust") {
+          const body = await U.prompt("O que precisa mudar?", { ok: "Pedir ajuste", textarea: true, placeholder: "Explique o ajuste" });
+          if (body == null) return;
+          if (body.trim()) { const c = await App.run(() => App.B.addComment({ project_id: App.p.id, post_id: x.id, body: body.trim(), slide: null, author_name: App.myName() })); if (c && App.comments) App.comments.push(c); }
+          const saved = await App.run(() => App.B.postAction(x.id, "ajuste"), { ok: "Pedido de ajuste enviado." });
+          const i = App.posts.findIndex((p) => p.id === x.id); App.posts[i] = saved;
+          App.closeDrawer(); App.render(); return;
+        }
         if (a === "task-done" || a === "task-approve") {
-          const saved = await App.run(() => App.B.postAction(x.id, a === "task-done" ? "concluir" : "aprovar"), { ok: a === "task-done" ? "Marcado como feito." : "Aprovado." });
+          const ans = d.querySelector("#task-answer");
+          const answer = ans ? ans.value.trim() : "";
+          const saved = await App.run(() => App.B.postAction(x.id, a === "task-done" ? "concluir" : "aprovar", answer || null), { ok: a === "task-done" ? "Enviado. O Ian já vê no portal." : "Aprovado." });
+          // banco ainda sem a versão nova da função: a resposta vai como comentário para não se perder
+          if (answer && a === "task-done" && ((saved.parts || {}).resposta || "") !== answer) {
+            const c = await App.B.addComment({ project_id: App.p.id, post_id: x.id, body: "Resposta: " + answer, slide: null, author_name: App.myName() }).catch(() => null);
+            if (c && App.comments) App.comments.push(c);
+          }
           const i = App.posts.findIndex((p) => p.id === x.id); App.posts[i] = saved;
           App.closeDrawer(); App.render(); return;
         }
@@ -468,8 +496,8 @@
         if (a === "to-approve") return save("aprovacao");
         if (a === "to-record") return save("roteiro");
         if (a === "del") {
-          if (!(await U.confirm("Excluir este conteúdo? Comentários dele também somem.", { ok: "Excluir", danger: true }))) return;
-          await App.run(() => App.B.deletePost(x.id), { ok: "Conteúdo excluído." });
+          if (!(await U.confirm(M.isTask(x) ? "Excluir esta demanda?" : "Excluir este conteúdo? Comentários dele também somem.", { ok: "Excluir", danger: true }))) return;
+          await App.run(() => App.B.deletePost(x.id), { ok: M.isTask(x) ? "Demanda excluída." : "Conteúdo excluído." });
           App.posts = App.posts.filter((p) => p.id !== x.id);
           App.closeDrawer(); App.render(); return;
         }
@@ -506,8 +534,11 @@
       clearTimeout(timer); timer = null; d._flush = null;
       const f = d.querySelector("#f-post");
       if (M.isTask(x)) {
-        const tp = { title: f.title.value.trim() || "Tarefa", owner: f.owner.value, date: f.date.value || null, status: nextStatus || f.status.value, notes: f.notes.value, est_min: f.est_min.value === "" ? null : +f.est_min.value };
-        const saved = await App.run(() => App.B.updatePost(x.id, tp), { ok: "Salvo." });
+        const tp = App.demandCollect(d, drawerPost, nextStatus);
+        if (original.status === "ajuste" && nextStatus === "aprovacao") {
+          for (const c of (App.comments || []).filter((c) => c.post_id === x.id && !c.resolved)) { await App.B.resolveComment(c.id, true).catch(() => {}); c.resolved = true; }
+        }
+        const saved = await App.run(() => App.B.updatePost(x.id, tp), { ok: nextStatus === "aprovacao" ? "Enviado para o cliente aprovar." : nextStatus === "aprovado" ? "Demanda concluída." : "Salvo." });
         const i = App.posts.findIndex((p) => p.id === x.id); App.posts[i] = saved;
         App.closeDrawer(); App.render(); return;
       }

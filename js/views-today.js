@@ -23,7 +23,7 @@
       .sort((a, b) => b.days - a.days);
   }
 
-  const actionLabel = (x) => (M.isTask(x) ? "Tarefa" : M.ACTIONS[M.actionOf(x)] || "");
+  const actionLabel = (x) => (M.isTask(x) ? M.dtypeOf(x, App.ws).label : M.ACTIONS[M.actionOf(x)] || "");
 
   function row(it, inClient) {
     const { x, p, est } = it;
@@ -31,7 +31,7 @@
     return `
       <div class="row trow">
         <span class="row-date ${late ? "late" : ""}">${App.shortDate(x.date)}</span>
-        <a class="row-main" href="#/p/${x.project_id}/calendario/${x.id}">
+        <a class="row-main" href="#/p/${x.project_id}/${M.isTask(x) ? "demandas" : "calendario"}/${x.id}">
           <span class="row-title">${U.esc(x.title)}</span>
           <span class="row-sub">${inClient ? "" : `<i class="cdot" style="background:${App.clientColor(p)}"></i>${U.esc(p.client_name)} · `}${actionLabel(x)}${M.isLate(x) && inClient ? " · atrasada" : ""}</span>
         </a>
@@ -68,7 +68,7 @@
     const waitRow = (w, inClient) => `
           <div class="row trow">
             <span class="row-date late">${w.days} dias</span>
-            <a class="row-main" href="#/p/${w.x.project_id}/calendario/${w.x.id}"><span class="row-title">${U.esc(w.x.title)}</span><span class="row-sub">${inClient ? "" : `<i class="cdot" style="background:${App.clientColor(w.p)}"></i>${U.esc(w.p.client_name)} · `}${w.x.status === "roteiro" ? "esperando gravação" : w.x.status === "aprovacao" ? "esperando aprovação" : "tarefa do cliente"}</span></a>
+            <a class="row-main" href="#/p/${w.x.project_id}/${M.isTask(w.x) ? "demandas" : "calendario"}/${w.x.id}"><span class="row-title">${U.esc(w.x.title)}</span><span class="row-sub">${inClient ? "" : `<i class="cdot" style="background:${App.clientColor(w.p)}"></i>${U.esc(w.p.client_name)} · `}${w.x.status === "roteiro" ? "esperando gravação" : w.x.status === "aprovacao" ? "esperando aprovação" : `${M.dtypeOf(w.x, App.ws).label.toLowerCase()} com o cliente`}</span></a>
             <div class="row-end"><button class="btn btn-sm" data-action="nudge" data-id="${w.x.id}">${U.icon("whatsapp", 13)} Lembrar</button></div>
           </div>`;
 
@@ -136,7 +136,7 @@
       <div class="today-top">
         <section class="panel news">
           <div class="news-h"><b>Novidades dos clientes</b><span class="muted small">últimos 4 dias</span></div>
-          ${ev.length ? ev.slice(0, 6).map((e) => `<a class="news-row" href="#/p/${e.p.id}/calendario/${e.x.id}"><span class="cdot" style="background:${App.clientColor(e.p)}"></span><span class="news-t"><b>${U.esc(App.firstName(e.p.client_name))}</b> ${e.verb} <span class="tone-${e.tone} news-x">${U.esc(e.x.title)}</span></span><span class="faint small">${U.relTime(e.at)}</span></a>`).join("") : `<p class="muted small news-empty">Nada novo. Quando um cliente aprovar, gravar ou pedir ajuste, aparece aqui.</p>`}
+          ${ev.length ? ev.slice(0, 6).map((e) => `<a class="news-row" href="#/p/${e.p.id}/${M.isTask(e.x) ? "demandas" : "calendario"}/${e.x.id}"><span class="cdot" style="background:${App.clientColor(e.p)}"></span><span class="news-t"><b>${U.esc(App.firstName(e.p.client_name))}</b> ${e.verb} <span class="tone-${e.tone} news-x">${U.esc(e.x.title)}</span></span><span class="faint small">${U.relTime(e.at)}</span></a>`).join("") : `<p class="muted small news-empty">Nada novo. Quando um cliente aprovar, gravar ou pedir ajuste, aparece aqui.</p>`}
         </section>
         ${viral ? `<a class="panel vday" href="#/estudio/dia/${t}">
           <span class="vday-c">${viral.cover ? `<img src="${U.esc(viral.cover)}" alt="">` : `<span class="vday-ph">${U.icon("play", 16)}</span>`}</span>
@@ -165,6 +165,7 @@
       </section>` : ""}
     `, {
       title: "Hoje",
+      actions: `<button class="btn btn-primary" data-action="demand-global">${U.icon("plus", 14)} Nova demanda</button>`,
       sub: `${U.DIAS[d.getDay()].replace(/^./, (c) => c.toUpperCase())}, ${d.getDate()} de ${U.MESES[d.getMonth()]} · ${late.length + today.length} tarefa${late.length + today.length === 1 ? "" : "s"} para hoje, ${App.fmtMin(todayMin)}`,
       crumbs: [{ label: "Hoje" }]
     });
@@ -219,7 +220,7 @@
         <div class="muted small">Estimado: ${App.fmtMin(est)}${x.spent_min ? ` · já registrado: ${App.fmtMin(x.spent_min)}` : ""}</div>
         <div class="focus-actions">
           <button class="btn" data-f="toggle">${f.running ? "Pausar" : "Continuar"}</button>
-          <a class="btn" href="#/p/${x.project_id}/calendario/${x.id}" data-f="open">Abrir item</a>
+          <a class="btn" href="#/p/${x.project_id}/${M.isTask(x) ? "demandas" : "calendario"}/${x.id}" data-f="open">Abrir item</a>
           <button class="btn btn-primary" data-f="done">Concluir</button>
         </div>
         <div class="focus-next" hidden>
@@ -295,6 +296,7 @@
         <button class="icon-btn" type="button" data-rm="${i}" aria-label="Remover">${U.icon("trash", 15)}</button>
       </div>`).join("");
     let tasks = U.clone(ws.tasks || []);
+    const dtBlock = App.dtypesBlock(ws);
     let bq = U.clone(ws.briefing_q && ws.briefing_q.length ? ws.briefing_q : M.BRIEFING);
     const TYPES = { text: "Resposta curta", textarea: "Resposta longa", choice: "Escolha", files: "Arquivos" };
     const qRows = (list) => list.map((q, i) => `
@@ -336,6 +338,11 @@
           <label class="field"><span>Suas regras de escrita <em>valem para todos os clientes</em></span><textarea name="ai_rules" rows="6">${U.esc(ws.ai_rules || "")}</textarea></label>
           <p class="muted small">A chave fica guardada só na sua conta e nenhum cliente vê. A Anthropic cobra por uso, direto no seu cartão: o texto de cada adaptação e, na busca semanal, US$ 10 a cada mil pesquisas na web (cerca de 8 por semana).</p>
         </section>
+        <section id="ws-dtypes">
+          <h3>Tipos de demanda <span class="muted small" style="font-weight:400">o que aparece em "Nova demanda", além dos formatos de conteúdo</span></h3>
+          ${dtBlock.html}
+          <p class="muted small">Cada tipo pode ter ícone, cor, quem faz, se o cliente aprova e um checklist que já vem pronto ao criar. Demandas que já existem guardam o nome do tipo.</p>
+        </section>
         <section>
           <h3>Capacidade</h3>
           <div class="grid-4"><label class="field"><span>Horas de produção por semana</span><input type="number" min="1" max="80" name="weekly_hours" value="${ws.weekly_hours || 25}"></label></div>
@@ -368,6 +375,8 @@
       crumbs: [{ label: "Configurações" }]
     });
     const getSchedule = App.bindSchedule(document.getElementById("ws-sch"), M.scheduleOf(null, ws));
+    const getDtypes = App.bindDtypes(document.getElementById("ws-dtypes"), dtBlock.list);
+    if (location.hash.includes("tipos")) setTimeout(() => document.getElementById("ws-dtypes").scrollIntoView({ block: "start" }), 50);
     const list = document.getElementById("tpl-list");
     const sync = () => list.querySelectorAll(".tpl-row").forEach((r) => { const t = tasks[+r.dataset.i]; r.querySelectorAll("[data-k]").forEach((inp) => { t[inp.dataset.k] = inp.dataset.k === "title" || inp.dataset.k === "owner" ? inp.value : +inp.value; }); });
     list.addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (!b) return; sync(); tasks.splice(+b.dataset.rm, 1); list.innerHTML = taskRows(tasks); });
@@ -406,6 +415,7 @@
         weekly_hours: +f.weekly_hours.value || 25,
         durations: Object.fromEntries(Object.keys(M.ACTIONS).map((k) => [k, +f["d_" + k].value || 0])),
         schedule: getSchedule(),
+        demand_types: getDtypes(),
         tasks: tasks.filter((t) => t.title.trim()).sort((a, b) => a.week - b.week),
         briefing_q: bq.filter((q) => (q.q || "").trim()).map((q) => ({ ...q, key: q.key || "q_" + U.uid().slice(0, 8) }))
       };

@@ -291,6 +291,7 @@
     { key: "calendario", label: "Calendário de conteúdo", icon: "calendar", group: "Produção" },
     { key: "roteiros", label: "Roteiros para gravação", icon: "camera", group: "Produção" },
     { key: "aprovacao", label: "Conteúdos para aprovação", icon: "checkCircle", group: "Produção" },
+    { key: "demandas", label: "Demandas", icon: "list", group: "Produção" },
     { key: "referencias", label: "Referências", icon: "bookmark", group: "Produção", admin: true },
     { key: "resultados", label: "Resultados mensais", icon: "chart", group: "Acompanhamento" },
     { key: "vitorias", label: "Mural de vitórias", icon: "trophy", group: "Acompanhamento" }
@@ -405,11 +406,11 @@
     const admin = App.isAdmin();
     if (!admin && App.briefingOpen(App.p)) c.briefing = 1;
     const n = (f) => App.posts.filter((x) => !M.isTask(x) && f(x)).length;
-    if (admin) { c.aprovacao = n((x) => x.status === "ajuste"); }
+    if (admin) { c.aprovacao = n((x) => x.status === "ajuste"); c.demandas = App.posts.filter((x) => M.isTask(x) && x.status === "ajuste").length || 0; }
     else {
       c.roteiros = n((x) => x.status === "roteiro"); c.aprovacao = n((x) => x.status === "aprovacao");
       const tasks = App.posts.filter((x) => M.isTask(x) && M.turn(x) === "client").length;
-      if (tasks) c.visao = tasks;
+      if (tasks) c.demandas = tasks;
     }
     return c;
   }
@@ -492,7 +493,7 @@
     const posts = admin ? (App.allPosts || []) : (App.posts || []);
     posts.filter((x) => x.title).forEach((x) => {
       const p = App.projects.find((q) => q.id === x.project_id) || App.p; if (!p) return;
-      add(x.title, `${admin ? App.firstName(p.client_name) + " · " : ""}${M.isTask(x) ? "Tarefa" : M.fmtLabel(x.format)}${x.date ? " · " + U.fmtDate(x.date) : ""} · ${M.statusLabel ? M.statusLabel(x) : x.status}`, { href: `#/p/${p.id}/calendario/${x.id}`, dot: App.clientColor(p) });
+      add(x.title, `${admin ? App.firstName(p.client_name) + " · " : ""}${M.isTask(x) ? M.dtypeOf(x, App.ws).label : M.fmtLabel(x.format)}${x.date ? " · " + U.fmtDate(x.date) : ""} · ${M.statusLabel ? M.statusLabel(x) : x.status}`, { href: `#/p/${p.id}/${M.isTask(x) ? "demandas" : "calendario"}/${x.id}`, dot: App.clientColor(p) });
     });
     if (admin) (App.refs || []).forEach((r) => add(r.title || "Referência sem título", `Estúdio · ${r.kind === "audio" ? "Áudio" : M.fmtLabel(r.format)}${r.status === "rascunho" ? " · para aprovar" : ""}`, { href: r.kind === "audio" ? "#/estudio/audios" : `#/estudio/ref/${r.id}`, icon: r.kind === "audio" ? "music" : "play" }));
     return out;

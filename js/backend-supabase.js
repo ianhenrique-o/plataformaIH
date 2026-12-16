@@ -42,7 +42,7 @@
 
       // ---------- conteúdos ----------
       async listPosts(pid) { return ok(await sb.from("posts").select("*").eq("project_id", pid).order("date", { ascending: true, nullsFirst: false })); },
-      async listAllPosts() { return ok(await sb.from("posts").select("id,project_id,status,date,title,format,kind,owner,est_min,spent_min,line,updated_at,ref,approved_at,recorded_at")); },
+      async listAllPosts() { return ok(await sb.from("posts").select("id,project_id,status,date,title,format,kind,owner,est_min,spent_min,line,updated_at,ref,approved_at,recorded_at,parts")); },
       async createPosts(list) { return list.length ? ok(await sb.from("posts").insert(list).select()) : []; },
       async listRefs() { return ok(await sb.from("refs").select("*").order("created_at", { ascending: false })); },
       async createRef(r) { return ok(await sb.from("refs").insert(r).select().single()); },

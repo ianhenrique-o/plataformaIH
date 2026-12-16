@@ -1,6 +1,6 @@
 /* Modo demonstração: dados guardados só neste navegador */
 (function () {
-  const KEY = "portal-demo-v7";
+  const KEY = "portal-demo-v8";
   const ts = (n) => new Date(Date.now() + n * 86400000).toISOString();
 
   const avatar = (txt, bg) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="${bg}"/><text x="100" y="124" text-anchor="middle" font-family="Helvetica, Arial" font-weight="600" font-size="70" fill="#fff">${txt}</text></svg>`);
@@ -67,6 +67,24 @@
       script: "Ninguém me contou isso quando eu comecei a atender crianças, e hoje eu conto para toda mãe que chega no meu consultório.\nA fala do seu filho começa muito antes da primeira palavra. Ela começa quando ele olha para o seu rosto enquanto você conversa com ele, e quando ele aponta para alguma coisa e espera você olhar junto.\nEsses momentos simples do dia, na hora do banho, da troca de fralda ou do almoço, são a base de tudo o que vem depois.\nEntão, quando alguém disser que você precisa esperar ele falar para pensar na comunicação, lembre que ela já está acontecendo agora, todos os dias, dentro da sua casa.\nSe esse vídeo fez sentido para você, salve para lembrar disso amanhã.",
       caption: "A comunicação do seu filho começa muito antes da primeira palavra. Ela aparece no olhar, no apontar e nas trocas simples do dia a dia, como o banho e as refeições.\n\nSalve este vídeo e compartilhe com uma mãe que está vivendo essa fase.",
       parts: { gancho: "Ninguém me contou isso quando eu comecei a atender crianças.", gravacao: "Câmera fixa na altura do peito, com luz de janela de frente. Comece de costas e vire para a câmera exatamente na primeira frase. Uma tomada só, falando com calma, entre 30 e 40 segundos.", edicao: "Gancho em texto grande no topo nos 3 primeiros segundos. Cortes secos, sem respiros. Música suave e baixa." } });
+    // demandas que não são conteúdo
+    const T = (k) => M.DEMAND_TYPES.find((t) => t.k === k);
+    const dd = (n) => U.iso(U.addDays(U.today(), n));
+    const demand = (pid, k, title, o = {}) => {
+      const t = T(k);
+      const checklist = (o.check || t.check).map((c, i) => ({ t: c, ok: i < (o.done || 0) }));
+      posts.push({ id: U.uid(), project_id: pid, kind: "tarefa", format: "post", owner: o.owner || t.owner, title, date: o.date, status: o.status || "ideia", est_min: o.est || null,
+        notes: o.notes || "", media: [], versions: [], script: "", caption: "", video_link: "", raw_link: "", published_link: "", spent_min: 0, recorded_at: null, approved_at: null,
+        parts: { ...M.dtypeSnap(t), prio: o.prio || "normal", approve: o.approve != null ? o.approve : t.approve, checklist, links: o.links || [], entrega: o.entrega || "" },
+        created_at: ts(-2), updated_at: ts(o.ago || -1) });
+    };
+    demand("p-fat", "referencias", "Referências para a minissérie", { status: "edicao", date: dd(2), done: 1, est: 60, notes: "Vídeos no estilo conversa, com câmera parada e luz natural, para a série A infância vista pelos olhos da criança.", links: [{ label: "Pasta de referências", url: "https://drive.google.com" }] });
+    demand("p-fat", "pedido", "Enviar fotos do consultório e da equipe", { date: dd(3), check: [], notes: "Fotos na horizontal e na vertical, com luz do dia. Podem ser do celular." });
+    demand("p-fat", "pagina", "Página de vendas do workshop", { status: "aprovacao", date: dd(1), done: 4, est: 180, entrega: "Página montada e testada no celular. Falta só a sua aprovação para publicar.", links: [{ label: "Prévia da página", url: "https://example.com" }] });
+    demand("p-tis", "briefing", "Briefing da campanha de janeiro", { date: dd(0), prio: "alta", est: 45, notes: "Alinhar oferta, público e orçamento da campanha de consultas." });
+    demand("p-tis", "relatorio", "Relatório de dezembro", { date: dd(8), est: 45 });
+    demand("p-raf", "perfil", "Bio e destaques novos", { status: "aprovacao", date: dd(1), done: 4, entrega: "Bio nova e 5 capas de destaque prontas." });
+    demand("p-jul", "anuncio", "Campanha de consultas de janeiro", { status: "edicao", date: dd(4), done: 2, prio: "urgente", est: 120 });
     const comments = pr[1] ? [{ id: U.uid(), project_id: "p-raf", post_id: pr[1].id, author_id: null, author_name: "Rafael Menezes", slide: 2, body: "Troca \"tratamento\" por \"acompanhamento\" e tira o preço do último slide.", resolved: false, created_at: ts(-0.1) }] : [];
 
     // referências de exemplo (ilustrativas, sem link)
@@ -209,7 +227,12 @@
         if (action === "gravado") Object.assign(p, { status: "gravado", raw_link: link || p.raw_link, recorded_at: new Date().toISOString() });
         if (action === "aprovar") Object.assign(p, { status: "aprovado", approved_at: new Date().toISOString() });
         if (action === "ajuste") Object.assign(p, { status: "ajuste" });
-        if (action === "concluir") Object.assign(p, { status: "aprovado" });
+        if (action === "concluir") Object.assign(p, { status: "aprovado", parts: { ...(p.parts || {}), ...(link ? { resposta: link } : {}) } });
+        if (action === "check" && p.kind === "tarefa") {
+          const c = U.clone((p.parts || {}).checklist || []); const i = +link;
+          if (c[i]) c[i].ok = !c[i].ok;
+          p.parts = { ...(p.parts || {}), checklist: c };
+        }
         p.updated_at = new Date().toISOString(); save(); return wait(p);
       },
 
