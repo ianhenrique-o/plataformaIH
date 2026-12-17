@@ -54,7 +54,7 @@
     App.recovering = /type=recovery/.test(location.hash);
     if (configured) {
       try {
-        await loadScript("js/vendor/supabase.js?v=2.45.4");
+        if (!window.supabase) await loadScript("js/vendor/supabase.js?v=2.45.4");
         App.B = SupabaseBackend.create(cfg);
       } catch (e) {
         root.innerHTML = `<div class="center-screen"><div class="auth-card"><h2>Sem conexão</h2><p class="muted">Não consegui carregar o portal. Confira sua internet e recarregue a página.</p></div></div>`;
@@ -73,7 +73,8 @@
       const fn = App.B[k].bind(App.B);
       App.B[k] = async (...args) => {
         pending++; clearTimeout(saveTimer); setSave("Salvando...", "busy");
-        try { const r = await fn(...args); pending--; if (!pending) { setSave(App.B.demo && !App.B.persistent ? "Salvo só nesta sessão" : "Salvo", "ok"); saveTimer = setTimeout(() => setSave("", ""), 2500); } return r; }
+        App.writeSeq = (App.writeSeq || 0) + 1;
+        try { const r = await fn(...args); pending--; App.writeSeq++; if (App.saveCache) App.saveCache(); if (!pending) { setSave(App.B.demo && !App.B.persistent ? "Salvo só nesta sessão" : "Salvo", "ok"); saveTimer = setTimeout(() => setSave("", ""), 2500); } return r; }
         catch (e) { pending--; setSave("Não salvou", "err"); throw e; }
       };
     });
@@ -90,6 +91,7 @@
 
     const s = await App.B.session();
     if (App.recovering) { renderNewPassword(); return; }
+    App.uid = s && s.user ? s.user.id : null;
     if (s) await afterLogin(); else renderLogin();
   }
 
@@ -104,18 +106,114 @@
     if (fn) { e.preventDefault(); fn(el, e); }
   }
 
+  // ---------------- cache: abre na hora com o que já estava no aparelho e atualiza por trás ----------------
+  const CACHE_V = 3;
+  const cacheKey = () => (App.uid && !App.B.demo ? "portal-cache-" + App.uid : null);
+  function cacheRead() {
+    const k = cacheKey(); if (!k) return null;
+    try { const c = JSON.parse(localStorage.getItem(k) || "null"); return c && c.v === CACHE_V ? c : null; } catch (e) { return null; }
+  }
+  let saveCacheT = null;
+  App.saveCache = () => {
+    clearTimeout(saveCacheT);
+    saveCacheT = setTimeout(() => {
+      const k = cacheKey(); if (!k || !App.me) return;
+      if (App.p && App.posts) { App.projCache = App.projCache || {}; App.projCache[App.p.id] = { p: App.p, posts: App.posts, comments: App.comments || [], results: App.results || [], wins: App.wins || [], at: Date.now() }; }
+      const proj = { ...(App.projCache || {}) };
+      const ids = Object.keys(proj).sort((a, b) => (proj[b].at || 0) - (proj[a].at || 0)).slice(0, 6);
+      const keep = {}; ids.forEach((id) => (keep[id] = proj[id]));
+      const urls = {}; const fresh = Date.now() - 5 * 3600e3;
+      if ((App.urlsAt || 0) > fresh) Object.assign(urls, App.urls);
+      const data = { v: CACHE_V, at: Date.now(), me: App.me, projects: App.projects, allPosts: App.allPosts || null, ws: App.wsLoaded ? App.ws : null, refs: App.refs || null, proj: keep, urls, urlsAt: App.urlsAt || 0 };
+      try { localStorage.setItem(k, JSON.stringify(data)); }
+      catch (e) { try { data.proj = {}; data.refs = null; localStorage.setItem(k, JSON.stringify(data)); } catch (e2) {} }
+    }, 400);
+  };
+  App.clearCache = () => { try { Object.keys(localStorage).filter((k) => k.startsWith("portal-cache-")).forEach((k) => localStorage.removeItem(k)); } catch (e) {} };
+
+  // re-renderiza sem atrapalhar quem está digitando ou com algo aberto
+  const busyUI = () => !!document.querySelector("#drawer, #modal, #voice, .palette") || (document.activeElement && document.activeElement.matches && document.activeElement.matches("input, textarea, select, [contenteditable]"));
+  App.safeRender = () => {
+    if (!App.me) return;
+    if (busyUI()) { App._dirty = true; return; }
+    App._dirty = false;
+    const y = window.scrollY;
+    if (App.route && App.route.name === "project" && App.p) render(); else navigate(true);
+    window.scrollTo(0, y);
+  };
+  setInterval(() => { if (App._dirty && !busyUI()) App.safeRender(); }, 1500);
+
+  // se alguma escrita aconteceu enquanto buscava, os dados que chegaram já estão velhos: descarta e busca de novo
+  class Stale extends Error {}
+  async function loadAll(guard) {
+    const admin = App.me && App.me.role === "admin";
+    const seq = App.writeSeq || 0;
+    const [projects, allPosts, ws, refs] = await Promise.all([
+      App.B.listProjects(),
+      admin ? App.B.listAllPosts() : null,
+      admin ? App.B.getWorkspace().catch(() => null) : null,
+      admin && App.B.listRefs ? App.B.listRefs().catch(() => App.refs || []) : null
+    ]);
+    if (guard && (App.writeSeq || 0) !== seq) throw new Stale();
+    App.projects = projects;
+    if (admin) {
+      App.allPosts = allPosts;
+      App.ws = Object.assign(M.DEFAULT_WORKSPACE(), ws || {});
+      if (!Array.isArray(App.ws.schedule)) App.ws.schedule = M.DEFAULT_SCHEDULE();
+      App.wsLoaded = true;
+      App.refs = refs || [];
+    } else App.ws = M.DEFAULT_WORKSPACE();
+  }
+
+  let revalidating = null, lastRev = 0;
+  App.revalidate = (force) => {
+    if (revalidating) return revalidating;
+    if (!force && Date.now() - lastRev < 15000) return Promise.resolve();
+    revalidating = (async () => {
+      try {
+        const [me] = await Promise.all([App.B.me(), loadAll(true)]);
+        if (!me) { App.clearCache(); return; }
+        App.me = me;
+        if (App.isAdmin()) await ensureSchedule();
+        if (App.p) await loadProject(App.p.id, true);
+        lastRev = Date.now();
+        App.saveCache();
+        App.safeRender();
+      } catch (e) { if (e instanceof Stale) setTimeout(() => App.revalidate(true), 300); else console.error(e); }
+      finally { revalidating = null; }
+    })();
+    return revalidating;
+  };
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && App.me) App.revalidate(); });
+
   let afterLoginRunning = false;
   async function afterLogin() {
     if (afterLoginRunning) return;
     afterLoginRunning = true;
     try {
+      if (!App.uid) { try { const s0 = await App.B.session(); App.uid = s0 && s0.user ? s0.user.id : null; } catch (e) {} }
+      const c = cacheRead();
+      if (c && c.me) {
+        // abre na hora com os dados do aparelho
+        App.me = c.me; App.projects = c.projects || []; App.allPosts = c.allPosts || [];
+        App.ws = Object.assign(M.DEFAULT_WORKSPACE(), c.ws || {}); App.wsLoaded = !!c.ws;
+        if (!Array.isArray(App.ws.schedule)) App.ws.schedule = M.DEFAULT_SCHEDULE();
+        App.refs = c.refs || null; App.projCache = c.proj || {};
+        if (c.urls && (c.urlsAt || 0) > Date.now() - 5 * 3600e3) { Object.assign(App.urls, c.urls); App.urlsAt = c.urlsAt; }
+        navigate();
+        App.revalidate(true);
+        return;
+      }
       App.me = await App.B.me();
       if (!App.me) {
         document.getElementById("root").innerHTML = `<div class="center-screen"><div class="auth-card"><h2>Acesso não encontrado</h2><p class="lead">Sua conta existe, mas ainda não está ligada a um projeto. Fale com o ${U.esc(App.firstName(App.adminName()))}.</p><button class="btn" data-action="logout">Sair</button></div></div>`;
         return;
       }
-      await refreshProjects();
+      await loadAll();
       navigate();
+      lastRev = Date.now();
+      // completa a agenda da semana e salva o cache depois que a tela já abriu
+      (async () => { try { if (App.isAdmin()) { await ensureSchedule(); App.safeRender(); } App.saveCache(); } catch (e) { console.error(e); } })();
     } catch (e) {
       console.error(e);
       U.toast(App.errMsg(e), "erro");
@@ -124,18 +222,11 @@
   }
 
   async function refreshProjects() {
-    App.projects = await App.B.listProjects();
-    if (App.isAdmin()) {
-      App.allPosts = await App.B.listAllPosts();
-      if (!App.wsLoaded) {
-        let ws = null; try { ws = await App.B.getWorkspace(); } catch (e) {}
-        App.ws = Object.assign(M.DEFAULT_WORKSPACE(), ws || {});
-        if (!Array.isArray(App.ws.schedule)) App.ws.schedule = M.DEFAULT_SCHEDULE();
-        App.wsLoaded = true;
-      }
-      await ensureSchedule();
-      if (App.loadRefs) await App.loadRefs();
-    } else App.ws = M.DEFAULT_WORKSPACE();
+    const wsBefore = App.wsLoaded ? App.ws : null;
+    await loadAll();
+    if (wsBefore && App.isAdmin()) App.ws = Object.assign(App.ws, wsBefore);
+    if (App.isAdmin()) await ensureSchedule();
+    App.saveCache();
   }
   App.refreshProjects = refreshProjects;
 
@@ -271,7 +362,8 @@
     },
     logout: async () => {
       await App.B.signOut();
-      App.me = null; App.p = null;
+      App.clearCache();
+      App.me = null; App.p = null; App.projCache = {};
       history.replaceState(null, "", location.pathname);
       renderLogin();
     },
@@ -300,7 +392,7 @@
 
   App.go = (hash) => { if (location.hash === hash) navigate(); else location.hash = hash; };
 
-  async function navigate() {
+  async function navigate(quiet) {
     if (!App.me) return;
     const h = location.hash.replace(/^#\/?/, "");
     const parts = h.split("/").filter(Boolean);
@@ -312,7 +404,7 @@
     }
     if (parts[0] === "p" && parts[1]) return openProject(parts[1], parts[2] || "visao", parts.slice(3));
     App.p = null;
-    try { App.allPosts = await App.B.listAllPosts(); await ensureSchedule(); } catch (e) {}
+    if (!quiet) App.revalidate();
     if (parts[0] === "clientes") return renderDashboard();
     if (parts[0] === "config") return App.renderConfig();
     if (parts[0] === "estudio") return App.renderStudio(parts.slice(1));
@@ -329,6 +421,12 @@
     if (!SECTIONS.some((s) => s.key === section && (!s.admin || App.isAdmin()))) section = "visao";
     const changed = !App.p || App.p.id !== pid;
     App.route = { name: "project", pid, section, rest };
+    if (changed && App.projCache && App.projCache[pid]) {
+      applyProject(App.projCache[pid]);
+      render(); window.scrollTo(0, 0);
+      loadProject(pid, true).then(() => { if (App.p && App.p.id === pid) App.safeRender(); }).catch((e) => console.error(e));
+      return;
+    }
     if (changed) {
       shell(`<div class="loading"><span class="spinner"></span></div>`);
       try { await loadProject(pid); }
@@ -339,10 +437,22 @@
     window.scrollTo(0, 0);
   }
 
-  async function loadProject(pid) {
+  async function loadProject(pid, bg) {
+    const seq = App.writeSeq || 0;
     const [p, posts, comments, results, wins] = await Promise.all([
       App.B.getProject(pid), App.B.listPosts(pid), App.B.listComments(pid), App.B.listResults(pid), App.B.listWins(pid)
     ]);
+    if (bg && (App.writeSeq || 0) !== seq) return; // escreveram durante a busca: fica com o que está na tela
+    if (bg && (!App.p || App.p.id !== pid)) { if (p) { App.projCache = App.projCache || {}; App.projCache[pid] = { p, posts, comments, results, wins, at: Date.now() }; } return; }
+    if (p) { App.projCache = App.projCache || {}; App.projCache[pid] = { p: U.clone(p), posts, comments, results, wins, at: Date.now() }; }
+    applyProject({ p, posts, comments, results, wins });
+    if (!p) return;
+    const urlsP = App.loadUrls().then(() => { App.urlsAt = App.urlsAt || Date.now(); App.saveCache(); });
+    if (bg) await urlsP; else urlsP.then(() => App.safeRender()).catch(() => {});
+    App.saveCache();
+  }
+  function applyProject({ p, posts, comments, results, wins }) {
+    p = p ? U.clone(p) : p;
     App.p = p;
     if (!p) return;
     p.strategy = Object.assign(M.EMPTY_STRATEGY(), p.strategy || {});
@@ -351,8 +461,7 @@
     p.briefing = Object.assign({ answers: {}, files: [] }, p.briefing || {});
     p.settings = Object.assign({ checklist: M.DEFAULT_CHECKLIST }, p.settings || {});
     p.milestones = p.milestones && p.milestones.length ? p.milestones : M.DEFAULT_MILESTONES();
-    App.posts = posts; App.comments = comments; App.results = results; App.wins = wins;
-    await App.loadUrls();
+    App.posts = U.clone(posts || []); App.comments = U.clone(comments || []); App.results = U.clone(results || []); App.wins = U.clone(wins || []);
   }
   App.reloadProject = async () => { if (App.p) { await loadProject(App.p.id); render(); } };
 

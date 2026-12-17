@@ -25,7 +25,9 @@
       async updatePassword(password) { ok(await sb.auth.updateUser({ password })); },
 
       async me() {
-        const { data: { user } } = await sb.auth.getUser();
+        // sessão local: não precisa ir ao servidor só para saber quem está logado
+        const { data: { session } } = await sb.auth.getSession();
+        const user = session && session.user;
         if (!user) return null;
         const p = ok(await sb.from("profiles").select("*").eq("id", user.id).maybeSingle());
         return p ? { ...p, email: p.email || user.email } : null;
