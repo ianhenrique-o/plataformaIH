@@ -57,6 +57,7 @@
       b.innerHTML = `
         ${head(live ? "Gravando" : "O que precisa ser feito?", live ? "Fale naturalmente. Pode citar vários clientes e várias tarefas." : "Fale como se estivesse me contando depois de uma reunião. Eu organizo nas demandas certas.")}
         ${live ? "" : clientSel()}
+        ${!live && App.offline() ? `<div class="callout callout-amber">${U.icon("alert", 16)}<div><b>Você está na demonstração</b><span>Aqui dentro do Claude o microfone e a IA ficam bloqueados. Eles funcionam no seu portal: <a href="https://ianhenrique-o.github.io/plataformaIH/" target="_blank" rel="noopener">ianhenrique-o.github.io/plataformaIH</a>. A chave do Groq também tem que ser colada lá.</span></div></div>` : ""}
         <div class="vo-mic-area">
           <button class="vo-mic ${live ? "live" : ""}" data-vo="${live ? "stop" : "start"}" aria-label="${live ? "Parar e organizar" : "Começar a gravar"}">
             <span class="vo-ring"></span><span class="vo-ring r2"></span>
@@ -204,7 +205,7 @@
         meter(stream);
       }
     } catch (err) {
-      st.err = /denied|NotAllowed|Permission/i.test(String(err && (err.name || err.message))) ? "O microfone foi bloqueado. Libere o microfone para o portal nas configurações do celular ou do navegador e tente de novo." : (err.message || "Não consegui ligar o microfone.");
+      st.err = App.offline() ? "Na demonstração dentro do Claude o microfone fica bloqueado. Abra o seu portal em ianhenrique-o.github.io/plataformaIH para gravar." : /denied|NotAllowed|Permission/i.test(String(err && (err.name || err.message))) ? "O microfone foi bloqueado. Libere o microfone para o portal nas configurações do celular ou do navegador e tente de novo." : (err.message || "Não consegui ligar o microfone.");
       st.step = "text"; return draw();
     }
     st.step = "rec"; st.sec = 0; draw();

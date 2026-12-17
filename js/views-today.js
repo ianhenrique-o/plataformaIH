@@ -328,6 +328,7 @@
           <p class="muted small">O plano gratuito do Apify dá US$ 5 de uso por mês, e o coletor oficial cobra cerca de US$ 2,60 a cada mil Reels. Uma busca por semana usa uns 150 a 200 Reels.</p>
         </section>
         <section id="ws-ai">
+          ${App.B.demo ? `<div class="callout callout-amber">${U.icon("alert", 16)}<div><b>Esta é a demonstração</b><span>Chaves coladas aqui ficam só neste navegador e não chegam ao seu portal. Cole a chave do Groq em ianhenrique-o.github.io/plataformaIH, em Configurações.</span></div></div>` : ""}
           <h3>IA e microfone <span class="muted small" style="font-weight:400">${App.ai.ready() ? (App.ai.provider() === "groq" ? "ligada pelo Groq, grátis" : "ligada pela Anthropic") : "desligada; cole a chave grátis do Groq"}</span></h3>
           <div class="grid-2">
             <label class="field"><span>Chave do Groq <em>grátis e sem cartão, em console.groq.com, API Keys. Liga o microfone e a IA do portal</em></span><input type="password" name="groq_key" autocomplete="off" value="${U.esc(ws.groq_key || "")}" placeholder="gsk_..."></label>
