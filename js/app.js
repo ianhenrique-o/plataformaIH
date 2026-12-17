@@ -538,7 +538,7 @@
     const r = App.route || {};
     const t = (href, icon, label, on) => `<a href="${href}" class="${on ? "on" : ""}">${U.icon(icon, 20)}<span>${label}</span></a>`;
     const menu = `<button data-action="open-side">${U.icon("menu", 20)}<span>Menu</span></button>`;
-    if (App.isAdmin()) return `<nav class="tabbar">${t("#/", "home", "Hoje", r.name === "today")}${t("#/estudio", "bolt", "Estúdio", r.name === "estudio")}${t("#/clientes", "users", "Clientes", r.name === "home" || r.name === "project")}${menu}</nav>`;
+    if (App.isAdmin()) return `<nav class="tabbar">${t("#/", "home", "Hoje", r.name === "today")}${t("#/estudio", "bolt", "Estúdio", r.name === "estudio")}<button class="tab-mic" data-action="voice" aria-label="Falar uma demanda">${U.icon("mic", 22)}</button>${t("#/clientes", "users", "Clientes", r.name === "home" || r.name === "project")}${menu}</nav>`;
     const pid = App.p && App.p.id;
     if (!pid) return "";
     return `<nav class="tabbar">${t(`#/p/${pid}/visao`, "home", "Semana", r.section === "visao")}${t(`#/p/${pid}/roteiros`, "camera", "Gravar", r.section === "roteiros")}${t(`#/p/${pid}/aprovacao`, "checkCircle", "Aprovar", r.section === "aprovacao")}${menu}</nav>`;
@@ -596,6 +596,7 @@
           </div>
         </main>
         ${tabbar()}
+        ${admin ? `<button class="mic-fab" data-action="voice" title="Falar uma demanda (tecla M)" aria-label="Falar uma demanda">${U.icon("mic", 22)}</button>` : ""}
       </div>`;
   }
   App.shell = shell;

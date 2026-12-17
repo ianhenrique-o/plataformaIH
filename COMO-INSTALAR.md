@@ -109,6 +109,19 @@ Ele abre em tela cheia, com ícone próprio, e o botão "Instalar no celular" no
 - **Resultados:** no fim do mês, clique em *Lançar mês*. Os gráficos e o crescimento desde o início são calculados sozinhos.
 - **PDF:** briefing, estratégia e resultados têm botão de PDF (use "Salvar como PDF" na janela de impressão).
 
+### Microfone: fale e o portal organiza
+
+O botão verde de microfone fica no canto da tela no computador e no meio da barra de baixo no celular (no computador, a tecla M também abre). Fale do jeito natural, por exemplo logo depois de uma reunião: "Reunião com a Dra. agora. Ela quer um carrossel sobre birra no mercado para semana que vem, pediu para mudar a bio, e vai me mandar os depoimentos até segunda."
+
+O portal transcreve, a IA separa cada tarefa, escolhe o cliente, o tipo e o prazo, procura o que já existe para atualizar em vez de duplicar e mostra tudo para você conferir. Você pode desmarcar, trocar o título, o cliente ou a data, e toca em Aplicar. Se você contar uma reunião, ela também guarda a ata nas demandas daquele cliente.
+
+Para funcionar, o portal precisa de duas chaves em Configurações, na parte de IA:
+
+- **Chave da Anthropic**, que organiza as tarefas.
+- **Chave da OpenAI**, que transcreve o áudio. Crie em platform.openai.com, em API keys, e coloque crédito (o mínimo é 5 dólares). Cada minuto de áudio custa menos de 1 centavo de dólar.
+
+Se faltar internet ou a IA falhar, nada se perde: o texto fica guardado e aparece quando você abrir o microfone de novo, e dá para guardar como anotação nas demandas do cliente.
+
 ### Demandas além do conteúdo
 
 Briefing, referências, estratégia, design, perfil, anúncios, páginas, gravações, relatórios e pedidos ao cliente ficam em **Demandas**, no menu de cada cliente. Para criar, use "Nova demanda" (no Hoje, em Demandas ou no "Adicionar" do quadro da semana) e escolha o tipo.

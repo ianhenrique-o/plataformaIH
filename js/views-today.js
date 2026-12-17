@@ -331,6 +331,7 @@
           <h3>IA para escrever no modelo <span class="muted small" style="font-weight:400">${App.ai.ready() ? "conectada" : "opcional; sem ela, o botão copia o pedido para você colar no Claude"}</span></h3>
           <div class="grid-2">
             <label class="field"><span>Chave da API da Anthropic <em>console.anthropic.com, em API Keys</em></span><input type="password" name="ai_key" autocomplete="off" value="${U.esc(ws.ai_key || "")}" placeholder="sk-ant-..."></label>
+            <label class="field"><span>Chave da OpenAI <em>só para transcrever os áudios do microfone, platform.openai.com, em API keys</em></span><input type="password" name="openai_key" autocomplete="off" value="${U.esc(ws.openai_key || "")}" placeholder="sk-..."></label>
             <label class="field"><span>Modelo</span><input name="ai_model" value="${U.esc(ws.ai_model || "claude-sonnet-5-5")}"></label>
           </div>
           <label class="field"><span>Nichos para a busca de trends <em>toda segunda, ao abrir o Estúdio</em></span><input name="niches" value="${U.esc(ws.niches || "")}" placeholder="${U.esc([...new Set(App.projects.filter((p) => !p.archived).map((p) => p.profession).filter(Boolean))].join(", ") || "Ex.: fonoaudiologia infantil, nutrição")}"></label>
@@ -404,6 +405,7 @@
       const data = {
         ...App.ws,
         ai_key: f.ai_key.value.trim(),
+        openai_key: f.openai_key.value.trim(),
         ai_model: f.ai_model.value.trim() || "claude-sonnet-5-5",
         ai_rules: f.ai_rules.value,
         niches: f.niches.value.trim(),
