@@ -328,10 +328,15 @@
           <p class="muted small">O plano gratuito do Apify dá US$ 5 de uso por mês, e o coletor oficial cobra cerca de US$ 2,60 a cada mil Reels. Uma busca por semana usa uns 150 a 200 Reels.</p>
         </section>
         <section id="ws-ai">
-          <h3>IA para escrever no modelo <span class="muted small" style="font-weight:400">${App.ai.ready() ? "conectada" : "opcional; sem ela, o botão copia o pedido para você colar no Claude"}</span></h3>
+          <h3>IA e microfone <span class="muted small" style="font-weight:400">${App.ai.ready() ? (App.ai.provider() === "groq" ? "ligada pelo Groq, grátis" : "ligada pela Anthropic") : "desligada; cole a chave grátis do Groq"}</span></h3>
           <div class="grid-2">
-            <label class="field"><span>Chave da API da Anthropic <em>console.anthropic.com, em API Keys</em></span><input type="password" name="ai_key" autocomplete="off" value="${U.esc(ws.ai_key || "")}" placeholder="sk-ant-..."></label>
-            <label class="field"><span>Chave da OpenAI <em>só para transcrever os áudios do microfone, platform.openai.com, em API keys</em></span><input type="password" name="openai_key" autocomplete="off" value="${U.esc(ws.openai_key || "")}" placeholder="sk-..."></label>
+            <label class="field"><span>Chave do Groq <em>grátis e sem cartão, em console.groq.com, API Keys. Liga o microfone e a IA do portal</em></span><input type="password" name="groq_key" autocomplete="off" value="${U.esc(ws.groq_key || "")}" placeholder="gsk_..."></label>
+            <details class="rp-about"><summary>Chaves pagas (opcional)</summary>
+              <div class="stack" style="margin-top:10px">
+                <label class="field"><span>Chave da API da Anthropic <em>texto mais refinado e pesquisa de virais na internet, console.anthropic.com</em></span><input type="password" name="ai_key" autocomplete="off" value="${U.esc(ws.ai_key || "")}" placeholder="sk-ant-..."></label>
+                <label class="field"><span>Chave da OpenAI <em>transcrição alternativa, platform.openai.com</em></span><input type="password" name="openai_key" autocomplete="off" value="${U.esc(ws.openai_key || "")}" placeholder="sk-..."></label>
+              </div>
+            </details>
             <label class="field"><span>Modelo</span><input name="ai_model" value="${U.esc(ws.ai_model || "claude-sonnet-5-5")}"></label>
           </div>
           <label class="field"><span>Nichos para a busca de trends <em>toda segunda, ao abrir o Estúdio</em></span><input name="niches" value="${U.esc(ws.niches || "")}" placeholder="${U.esc([...new Set(App.projects.filter((p) => !p.archived).map((p) => p.profession).filter(Boolean))].join(", ") || "Ex.: fonoaudiologia infantil, nutrição")}"></label>
@@ -406,6 +411,7 @@
         ...App.ws,
         ai_key: f.ai_key.value.trim(),
         openai_key: f.openai_key.value.trim(),
+        groq_key: f.groq_key.value.trim(),
         ai_model: f.ai_model.value.trim() || "claude-sonnet-5-5",
         ai_rules: f.ai_rules.value,
         niches: f.niches.value.trim(),

@@ -72,16 +72,16 @@
 
   // ---------- busca automática semanal ----------
   const thisMonday = () => U.iso(M.monday(U.today()));
-  const needsSweep = () => (App.ai.ready() || App.virais.ready()) && !S.sweeping && !S.tried && (!App.ws.last_sweep || App.ws.last_sweep.slice(0, 10) < thisMonday());
+  const needsSweep = () => (App.ai.canSearch() || App.virais.ready()) && !S.sweeping && !S.tried && (!App.ws.last_sweep || App.ws.last_sweep.slice(0, 10) < thisMonday());
   App.studioSweep = async () => {
     if (S.sweeping) return;
-    if (!App.ai.ready() && !App.virais.ready()) return U.toast("Ligue o Apify ou a IA em Configurações para buscar virais sozinho.", "erro");
+    if (!App.ai.canSearch() && !App.virais.ready()) return U.toast("Ligue o Apify (grátis) em Configurações para buscar os virais sozinho.", "erro");
     S.sweeping = true; S.tried = true; rerender();
     let total = 0; const errs = [];
     if (App.virais.ready()) {
       try { total += await App.virais.run(); } catch (e) { errs.push("virais: " + e.message); }
     }
-    if (App.ai.ready()) {
+    if (App.ai.canSearch()) {
       try { total += await webSweep(App.virais.ready()); } catch (e) { errs.push("trends e áudios: " + e.message); }
     }
     App.ws = { ...App.ws, last_sweep: new Date().toISOString() };
@@ -747,7 +747,42 @@ Se não der para saber como foi gravado ou editado, diga o que dá para inferir 
   // ---------- IA ----------
   const list = (a) => (a || []).filter(Boolean).map((x) => `- ${typeof x === "string" ? x : x.name || x.text || ""}`).join("\n");
   App.ai = {
-    ready: () => !App.offline() && !!(App.ws && (App.ws.ai_key || "").trim()),
+    // Anthropic (paga) quando tem a chave; senão o Groq, que é grátis e não pede cartão
+    provider: () => (App.ws && (App.ws.ai_key || "").trim() ? "anthropic" : App.ws && (App.ws.groq_key || "").trim() ? "groq" : null),
+    ready: () => !App.offline() && !!App.ai.provider(),
+    canSearch: () => !App.offline() && App.ai.provider() === "anthropic",
+    async groqModel() {
+      if (App.ai._gm) return App.ai._gm;
+      const pref = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "moonshotai/kimi-k2-instruct", "qwen/qwen3-32b", "openai/gpt-oss-20b", "llama-3.1-8b-instant"];
+      try {
+        const r = await fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: `Bearer ${App.ws.groq_key.trim()}` } });
+        if (r.status === 401) throw new Error("chave do Groq inválida, confira em Configurações");
+        const ids = ((await r.json()).data || []).map((m) => m.id);
+        App.ai._gm = pref.find((m) => ids.includes(m)) || ids.find((m) => !/whisper|guard|tts|orpheus|distil/i.test(m)) || pref[1];
+      } catch (e) { if (/inválida/.test(e.message)) throw e; App.ai._gm = pref[1]; }
+      return App.ai._gm;
+    },
+    async callGroq({ system, user, maxTokens }) {
+      const model = await App.ai.groqModel();
+      let res;
+      try {
+        res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: { "content-type": "application/json", Authorization: `Bearer ${App.ws.groq_key.trim()}` },
+          body: JSON.stringify({ model, temperature: 0.4, max_tokens: Math.min(maxTokens, 8000), response_format: { type: "json_object" }, messages: [{ role: "system", content: system }, { role: "user", content: user }] })
+        });
+      } catch (e) { throw new Error("sem conexão com a IA"); }
+      if (!res.ok) {
+        let msg = `erro ${res.status}`;
+        try { const j = await res.json(); msg = (j.error && j.error.message) || msg; } catch (e) {}
+        if (res.status === 401) msg = "chave do Groq inválida, confira em Configurações";
+        if (res.status === 429) msg = "limite grátis do Groq atingido, tente em um minuto";
+        if (res.status === 404 || /decommission|does not exist|not found/i.test(msg)) App.ai._gm = null;
+        throw new Error(msg);
+      }
+      const j = await res.json();
+      return ((j.choices || [])[0] || {}).message ? j.choices[0].message.content || "" : "";
+    },
     // o que a IA devolve para cada formato
     spec(format) {
       const base = `"titulo": "título curto do conteúdo"`;
@@ -842,6 +877,10 @@ Se não der para saber como foi gravado ou editado, diga o que dá para inferir 
       return { system, user };
     },
     async call({ system, user, maxTokens = 2500, tools = null }) {
+      if (App.ai.provider() === "groq") {
+        if (tools) throw new Error("a pesquisa na internet precisa da chave da Anthropic");
+        return App.ai.callGroq({ system, user, maxTokens });
+      }
       const messages = [{ role: "user", content: user }];
       for (let turn = 0; turn < 4; turn++) {
         let res;

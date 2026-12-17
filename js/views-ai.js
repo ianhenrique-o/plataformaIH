@@ -12,7 +12,7 @@
       body: `
         <div class="stack">
           <p>${what}</p>
-          <p class="muted small">${App.B.demo ? "Na demonstração, a página não pode se conectar a outros sites, então a IA não roda. No seu portal instalado, com a chave em Configurações, ela faz isso em segundos." : "Cole a sua chave da API da Anthropic em Configurações para ligar. Enquanto isso, copie o pedido e cole no Claude."}</p>
+          <p class="muted small">${App.B.demo ? "Na demonstração, a página não pode se conectar a outros sites, então a IA não roda. No seu portal instalado, com a chave em Configurações, ela faz isso em segundos." : "Cole a chave grátis do Groq em Configurações para ligar. Enquanto isso, copie o pedido e cole no Claude."}</p>
           <details class="rp-about"><summary>Ver o pedido que a IA recebe</summary><pre class="ai-prompt">${U.esc(system + "\n\n" + user)}</pre></details>
         </div>`,
       actions: `<button class="btn" data-close>Fechar</button><button class="btn btn-primary" id="ai-copy">${U.icon("copy", 14)} Copiar pedido</button>`,

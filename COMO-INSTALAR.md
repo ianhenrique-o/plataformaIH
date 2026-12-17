@@ -115,10 +115,13 @@ O botão verde de microfone fica no canto da tela no computador e no meio da bar
 
 O portal transcreve, a IA separa cada tarefa, escolhe o cliente, o tipo e o prazo, procura o que já existe para atualizar em vez de duplicar e mostra tudo para você conferir. Você pode desmarcar, trocar o título, o cliente ou a data, e toca em Aplicar. Se você contar uma reunião, ela também guarda a ata nas demandas daquele cliente.
 
-Para funcionar, o portal precisa de duas chaves em Configurações, na parte de IA:
+Para funcionar, o portal precisa de uma chave grátis do **Groq** (não pede cartão):
 
-- **Chave da Anthropic**, que organiza as tarefas.
-- **Chave da OpenAI**, que transcreve o áudio. Crie em platform.openai.com, em API keys, e coloque crédito (o mínimo é 5 dólares). Cada minuto de áudio custa menos de 1 centavo de dólar.
+1. Entre em **console.groq.com** e crie a conta (dá para entrar com o Google).
+2. Vá em **API Keys**, toque em **Create API Key** e copie a chave (começa com `gsk_`).
+3. No portal, vá em **Configurações**, na parte "IA e microfone", cole a chave e salve.
+
+Essa mesma chave liga a IA do resto do portal (planejar a semana, montar estratégia, escrever no modelo, resumo da semana). O plano grátis tem limite por minuto e por dia, que sobra para o uso de uma pessoa. As chaves pagas da Anthropic e da OpenAI continuam opcionais: a da Anthropic escreve um texto mais refinado e é a única que pesquisa virais na internet.
 
 Se faltar internet ou a IA falhar, nada se perde: o texto fica guardado e aparece quando você abrir o microfone de novo, e dá para guardar como anotação nas demandas do cliente.
 

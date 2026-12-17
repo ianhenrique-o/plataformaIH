@@ -11,7 +11,9 @@
   const loadDraft = () => { try { const d = JSON.parse(localStorage.getItem(DRAFT) || "null"); return d && Date.now() - d.at < 7 * 864e5 ? d : null; } catch (e) { return null; } };
   const clients = () => App.projects.filter((p) => !p.archived);
   const pname = (id) => { const p = App.projects.find((x) => x.id === id); return p ? p.client_name : "Cliente"; };
-  const hasOpenAI = () => !!((App.ws && App.ws.openai_key) || "").trim();
+  const groqKey = () => ((App.ws && App.ws.groq_key) || "").trim();
+  const openaiKey = () => ((App.ws && App.ws.openai_key) || "").trim();
+  const hasOpenAI = () => !!(groqKey() || openaiKey()); // quem transcreve: Groq (grátis) ou OpenAI
   const canRecord = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
 
   // ---------- tela ----------
@@ -66,7 +68,7 @@
           <p class="muted small vo-hint">${live ? "Toque no quadrado para terminar." : canRecord() ? "Toque no microfone para começar." : "Este navegador não grava áudio. Use a opção de escrever."}</p>
         </div>
         ${live ? `<div class="vo-foot"><button class="btn btn-ghost" data-vo="cancel">Descartar</button><button class="btn btn-primary" data-vo="stop">${U.icon("check", 14)} Terminar e organizar</button></div>`
-          : `<div class="vo-foot"><button class="btn btn-ghost" data-vo="type">${U.icon("edit", 14)} Prefiro escrever</button>${App.ai.ready() ? "" : `<span class="muted small">A IA precisa da chave da Anthropic em Configurações.</span>`}</div>`}`;
+          : `<div class="vo-foot"><button class="btn btn-ghost" data-vo="type">${U.icon("edit", 14)} Prefiro escrever</button>${App.ai.ready() || App.B.demo ? "" : `<a class="muted small" href="#/config" data-vo="close">Ligue a chave grátis do Groq em Configurações</a>`}</div>`}`;
       return;
     }
     if (s === "busy") {
@@ -266,7 +268,7 @@
     const blob = new Blob(rec.chunks, { type: rec.mime.split(";")[0] || "audio/webm" });
     st.rec = null; st.blob = blob;
     if (!hasOpenAI()) {
-      st.err = "Para transcrever o áudio gravado no app, cole a chave da OpenAI em Configurações, na parte de IA. Enquanto isso, escreva aqui o que você falou.";
+      st.err = "Para transcrever o áudio, cole a chave grátis do Groq em Configurações, na parte de IA. Enquanto isso, escreva aqui o que você falou.";
       st.step = "text"; return draw();
     }
     st.step = "busy"; st.busyTitle = "Transcrevendo"; st.busyText = `${fmt(st.sec)} de áudio`; draw();
@@ -285,16 +287,18 @@
     const ext = /mp4|aac|m4a/.test(blob.type) ? "m4a" : /ogg/.test(blob.type) ? "ogg" : "webm";
     const fd = new FormData();
     fd.append("file", blob, `audio.${ext}`);
-    fd.append("model", ((App.ws.openai_model || "").trim()) || "gpt-4o-mini-transcribe");
+    const groq = !!groqKey();
+    fd.append("model", groq ? "whisper-large-v3-turbo" : "gpt-4o-mini-transcribe");
     fd.append("language", "pt");
     fd.append("prompt", `Estrategista de Instagram falando das demandas dos clientes: ${clients().map((p) => p.client_name).join(", ")}. Termos: Reels, carrossel, caixinha de perguntas, Stories, briefing, bio, destaques, tráfego, criativos.`);
     let res;
-    try { res = await fetch("https://api.openai.com/v1/audio/transcriptions", { method: "POST", headers: { Authorization: `Bearer ${App.ws.openai_key.trim()}` }, body: fd }); }
+    const url = groq ? "https://api.groq.com/openai/v1/audio/transcriptions" : "https://api.openai.com/v1/audio/transcriptions";
+    try { res = await fetch(url, { method: "POST", headers: { Authorization: `Bearer ${groq ? groqKey() : openaiKey()}` }, body: fd }); }
     catch (e) { throw new Error("sem conexão"); }
     if (!res.ok) {
       let m = `erro ${res.status}`; try { const j = await res.json(); m = (j.error && j.error.message) || m; } catch (e) {}
-      if (res.status === 401) m = "chave da OpenAI inválida, confira em Configurações";
-      if (res.status === 429) m = "sem crédito ou limite da OpenAI atingido";
+      if (res.status === 401) m = `chave ${groq ? "do Groq" : "da OpenAI"} inválida, confira em Configurações`;
+      if (res.status === 429) m = groq ? "limite grátis do Groq atingido, tente em alguns minutos" : "sem crédito ou limite da OpenAI atingido";
       throw new Error(m);
     }
     const j = await res.json();
