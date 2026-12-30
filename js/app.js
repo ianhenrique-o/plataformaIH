@@ -129,7 +129,7 @@
       catch (e) { try { data.proj = {}; data.refs = null; localStorage.setItem(k, JSON.stringify(data)); } catch (e2) {} }
     }, 400);
   };
-  App.clearCache = () => { try { Object.keys(localStorage).filter((k) => k.startsWith("portal-cache-")).forEach((k) => localStorage.removeItem(k)); } catch (e) {} };
+  App.clearCache = () => { try { Object.keys(localStorage).filter((k) => k.startsWith("portal-cache-")).forEach((k) => localStorage.removeItem(k)); if (window.caches) caches.delete("estudio-fotos"); } catch (e) {} };
 
   // re-renderiza sem atrapalhar quem está digitando ou com algo aberto
   const busyUI = () => !!document.querySelector("#drawer, #modal, #voice, .palette") || (document.activeElement && document.activeElement.matches && document.activeElement.matches("input, textarea, select, [contenteditable]"));
@@ -583,6 +583,7 @@
     if (admin) {
       add("Hoje", "Página", { href: "#/", icon: "home", base: true });
       add("Estúdio", "Virais, formatos e áudios", { href: "#/estudio", icon: "bolt", base: true });
+      add("Criação", "Posts, caixinhas e vídeos", { href: "estudio/", icon: "edit", base: true });
       add("Referência do dia", "Estúdio", { href: "#/estudio/dia/" + U.todayIso(), icon: "bolt", base: true });
       add("Virais da semana", "Estúdio", { href: "#/estudio/trends", icon: "flame", base: true });
       add("Formatos virais", "Estúdio", { href: "#/estudio/formatos", icon: "layers" });
@@ -626,7 +627,7 @@
     };
     const go = (it) => {
       close(); if (!it) return;
-      if (it.href) App.go(it.href);
+      if (it.href && it.href[0] !== "#") location.href = it.href; else if (it.href) App.go(it.href);
       else if (it.action && App.actions[it.action]) { const fake = document.createElement("button"); Object.entries(it.data || {}).forEach(([k, v]) => (fake.dataset[k] = v)); App.actions[it.action](fake); }
     };
     input.addEventListener("input", () => { sel = 0; draw(); });
@@ -666,6 +667,7 @@
     }).join("") : `
       <a href="#/" class="nav-item ${App.route.name === "today" ? "on" : ""}">${U.icon("home", 16)}<span>Hoje</span>${App.todayCount ? `<b class="count">${App.todayCount}</b>` : ""}</a>
       <a href="#/estudio" class="nav-item ${App.route.name === "estudio" ? "on" : ""}">${U.icon("bolt", 16)}<span>Estúdio</span>${App.refs && App.refs.some((r) => r.status === "rascunho") ? `<b class="count">${App.refs.filter((r) => r.status === "rascunho").length}</b>` : ""}</a>
+      <a href="estudio/" class="nav-item">${U.icon("edit", 16)}<span>Criação</span></a>
       <a href="#/clientes" class="nav-item ${App.route.name === "home" ? "on" : ""}">${U.icon("users", 16)}<span>Clientes</span></a>
       <a href="#/config" class="nav-item ${App.route.name === "config" ? "on" : ""}">${U.icon("settings", 16)}<span>Configurações</span></a>`;
     const crumbHtml = crumbs.map((c, i) => (i === crumbs.length - 1 ? `<b>${U.esc(c.label)}</b>` : `<a href="${c.href}">${U.esc(c.label)}</a><span class="sl">/</span>`)).join("");

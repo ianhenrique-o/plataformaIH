@@ -411,6 +411,7 @@ Se não der para saber como foi gravado ou editado, diga o que dá para inferir 
         ${App.B.demo ? `<div class="callout">${U.icon("eye", 16)}<div><b>Demonstração</b><span>Os vídeos e os números do Estúdio aqui são exemplos. No portal instalado, entram os Reels que mais viralizaram na semana, puxados do Instagram com plays, curtidas e comentários reais.</span></div></div>` : ""}
         ${!App.virais.ready() && !App.B.demo ? `<div class="callout">${U.icon("flame", 16)}<div><b>Ligue os virais do Instagram</b><span>Com o Apify em Configurações, toda segunda o Estúdio puxa os Reels que mais viralizaram na semana, com plays, curtidas e comentários, e distribui um por dia.</span></div><a class="btn btn-sm" href="#/config">Configurar</a></div>` : ""}
 
+        <a class="cria" href="estudio/"><div><b>Criar posts e vídeos</b><span>Carrosséis, caixinhas, salmos e Reels na identidade de cada cliente, prontos para editar.</span></div><i>Abrir a Criação ${U.icon("next", 14)}</i></a>
         ${weekStrip(today)}
         <a class="hero" href="#/estudio/dia/${today}">
           <div class="hero-media">${r ? coverHtml(r) : `<div class="vt-ph"><span>Sem referência</span></div>`}</div>

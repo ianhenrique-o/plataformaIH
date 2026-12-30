@@ -1,0 +1,10 @@
+Componentes de terceiros usados pelo editor de vídeo, que rodam dentro do navegador:
+
+recorte.bin
+  Robust Video Matting (mobilenetv3, ONNX), de Shanchuan Lin e colaboradores, licença GPL-3.0.  https://github.com/PeterL1n/RobustVideoMatting
+
+ort.js, ort-wasm-simd-threaded.mjs, ort-wasm-simd-threaded.wasm
+  ONNX Runtime Web, Microsoft, licença MIT.  https://github.com/microsoft/onnxruntime
+
+mediabunny.mjs
+  Mediabunny, licença MPL-2.0.  https://github.com/Vanilagy/mediabunny
