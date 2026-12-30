@@ -1,7 +1,7 @@
 /* Service worker: abre na hora com o que está guardado no aparelho e atualiza por trás.
    Os arquivos levam ?v= no nome, então uma versão nova sempre entra na abertura seguinte. */
-const CACHE = "portal-v7";
-const SHELL = ["./", "index.html", "styles.css?v=17", "config.js?v=17", "js/vendor/supabase.js?v=2.45.4"];
+const CACHE = "portal-v8";
+const SHELL = ["./", "index.html", "styles.css?v=18", "config.js?v=18", "js/vendor/supabase.js?v=2.45.4"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})).then(() => self.skipWaiting()));
 });

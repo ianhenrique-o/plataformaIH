@@ -13,7 +13,8 @@
 
       // ---------- autenticação ----------
       async session() { const { data } = await sb.auth.getSession(); return data.session; },
-      onAuth(cb) { sb.auth.onAuthStateChange((ev, s) => cb(ev, s)); },
+      // o aviso roda fora da trava de login do Supabase; dentro dela, qualquer consulta esperaria para sempre
+      onAuth(cb) { sb.auth.onAuthStateChange((ev, s) => { setTimeout(() => cb(ev, s), 0); }); },
       async signIn(email, password) { ok(await sb.auth.signInWithPassword({ email, password })); },
       async signUp(email, password) {
         const r = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
